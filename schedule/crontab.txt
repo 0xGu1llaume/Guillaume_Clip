@@ -1,0 +1,6 @@
+# Alternative to the GitHub Actions workflow: run on a server with cron.
+# Every day at 06:00 local time. Proposals queue up for review; nothing is written to the CRM.
+0 6 * * * cd /opt/bellhaven-sync && .venv/bin/python pipeline.py >> logs/pipeline.log 2>&1
+
+# Windows equivalent (Task Scheduler), run once from the project folder:
+# schtasks /Create /SC DAILY /ST 06:00 /TN "Bellhaven CRM sync" /TR "cmd /c cd /d C:\path\to\Clipboard_assessment && .venv\Scripts\python.exe pipeline.py >> logs\pipeline.log 2>&1"

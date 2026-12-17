@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% macro cells(cols) %}
+  {% for key, _ in columns %}
+  <td>{% for c in cols.get(key, []) %}
+    <div class="cell {{ c.status }}"><a href="{{ url_for('index', tab='all') }}#p-{{ c.id }}">{{ c.label }}</a>
+      <span class="pill {{ c.status }}">{{ c.status }}</span></div>
+  {% else %}<span class="muted">-</span>{% endfor %}</td>
+  {% endfor %}
+{% endmacro %}
+{% block content %}
+<style>
+  .sum td, .sum th { font-size:12.5px; }
+  .sum td:first-child { font-weight:600; white-space:nowrap; }
+  .cell { margin-bottom:4px; }
+  .cell a { color:var(--ink); text-decoration:none; }
+  .cell a:hover { text-decoration:underline; }
+  .cell.rejected a { text-decoration:line-through; color:var(--muted); }
+  .cell .pill { font-size:10.5px; padding:0 6px; margin-left:4px; }
+  .pill.pending { background:#ddf4ff; border-color:#b6e3ff; }
+  tr.ok td { background:#fbfdfb; }
+  h3 { font-size:14px; margin:20px 0 6px; }
+</style>
+<div class="card"><div class="body">
+  <p class="small muted">One line per website facility: every change the pipeline found, by type, with its review status.
+    A dash means the CRM already agrees with the website. Click a change to open its proposal and evidence.</p>
+  <table class="sum">
+    <tr><th>Website facility</th><th>CRM account</th>{% for _, label in columns %}<th>{{ label }}</th>{% endfor %}<th>Overall</th></tr>
+    {% for r in rows %}
+    <tr class="{{ 'ok' if r.overall == 'no change' }}">
+      <td>{{ r.facility }}</td>
+      <td class="small">{% if r.account_id %}{% if crm_browser %}<a href="{{ crm_browser }}/{{ r.account_id }}" target="_blank">{{ r.account }} ↗</a>{% else %}{{ r.account }}{% endif %}<br><span class="muted">{{ r.account_id }}</span>{% else %}<span class="muted">none yet</span>{% endif %}</td>
+      {{ cells(r.cols) }}
+      <td><span class="pill {{ r.css }}">{{ r.overall }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {% if extra_rows %}
+  <h3>Under Bellhaven in the CRM, but not on the website</h3>
+  <table class="sum">
+    <tr><th>CRM account</th><th>Location</th>{% for _, label in columns %}<th>{{ label }}</th>{% endfor %}<th>Overall</th></tr>
+    {% for r in extra_rows %}
+    <tr><td>{% if crm_browser %}<a href="{{ crm_browser }}/{{ r.account_id }}" target="_blank">{{ r.facility }} ↗</a>{% else %}{{ r.facility }}{% endif %}<br><span class="muted small">{{ r.account_id }}</span></td><td class="small">{{ r.where }}</td>
+      {{ cells(r.cols) }}
+      <td><span class="pill {{ r.css }}">{{ r.overall }}</span></td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div></div>
+{% endblock %}

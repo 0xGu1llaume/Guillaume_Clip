@@ -1,0 +1,10 @@
+# Secrets: the CRM token lives only in .env (see .env.example)
+.env
+.venv/
+__pycache__/
+logs/
+# Local backups of the review queue made while rehearsing the demo
+data/state.db.bak*
+# Large media (the demo video is shared via Google Drive)
+*.mp4
+*.m4a

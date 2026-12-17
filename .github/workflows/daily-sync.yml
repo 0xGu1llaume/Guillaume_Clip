@@ -1,0 +1,59 @@
+# Daily Bellhaven -> CRM ownership sync.
+# Scrapes the website, matches against the CRM and queues proposals. It never writes to the
+# CRM: changes only land when a reviewer approves them in the review app.
+name: bellhaven-daily-sync
+
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 11:00 UTC = 6am ET, before the sales team starts
+  workflow_dispatch: {}     # allow a manual run
+
+concurrency:
+  group: bellhaven-sync     # never two runs at once
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Offline tests (matcher, SOP guard, re-run safety)
+        run: python tests/test_pipeline.py
+
+      # The decision history (data/state.db) is what makes re-runs safe, so it must persist
+      # between runs. Here it rides on the Actions cache; in production it would live in a
+      # shared database the review app also uses.
+      - name: Restore decision history
+        uses: actions/cache/restore@v4
+        with:
+          path: data/state.db
+          key: bellhaven-state-${{ github.run_id }}
+          restore-keys: bellhaven-state-
+
+      - name: Run pipeline
+        env:
+          BH_API_TOKEN: ${{ secrets.BH_API_TOKEN }}
+        run: python pipeline.py
+
+      - name: Save decision history
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/state.db
+          key: bellhaven-state-${{ github.run_id }}
+
+      - name: Keep the day's snapshot (audit trail)
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-${{ github.run_id }}
+          path: data/snapshots/
+          retention-days: 90

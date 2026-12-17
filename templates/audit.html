@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card"><div class="body">
+  <table>
+    <tr><th style="width:170px">Time (UTC)</th><th style="width:110px">Proposal</th><th style="width:110px">Action</th><th>Detail</th></tr>
+    {% for r in rows %}
+    <tr><td class="small">{{ r.ts }}</td><td><a href="{{ url_for('index', tab='all') }}#p-{{ r.proposal_id }}">{{ r.proposal_id }}</a></td>
+        <td>{{ r.action }}</td><td class="small"><code>{{ r.detail }}</code></td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No activity yet.</td></tr>{% endfor %}
+  </table>
+</div></div>
+{% endblock %}

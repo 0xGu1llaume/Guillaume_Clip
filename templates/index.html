@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="filter small">
+  Confidence:
+  {% for key, label in [('all', 'All'), ('high', 'High'), ('medium', 'Medium')] %}
+    <a href="{{ url_for('index', tab=tab, conf=key, pin=pin or None) }}" class="{{ 'on' if conf == key }}">{{ label }} <span class="muted">{{ conf_counts.get(key, 0) }}</span></a>
+  {% endfor %}
+</div>
+{% if not items %}<p class="muted">Nothing here.</p>{% endif %}
+{% for it in items %}{% set p = it.payload %}
+<div class="card" id="p-{{ it.id }}">
+  <div class="head">
+    <span class="pill kind">{{ it.kind_label }}</span>
+    <h2>{{ it.title }}</h2>
+    <span class="pill {{ it.confidence }}">{{ it.confidence }} confidence</span>
+    <span class="pill {{ it.status }}">{{ it.status }}</span>
+    <span class="muted small">#{{ it.id }}</span>
+  </div>
+  <div class="body">
+    <div class="rationale">{{ p.rationale }}</div>
+
+    <table>
+      <tr><th style="width:30%">Record</th><th style="width:16%">Field</th><th>Current</th><th>Proposed</th></tr>
+      {% for r in it.rows %}
+      <tr><td class="small">{{ r.target }}</td><td><code>{{ r.field }}</code></td>
+          <td class="before">{{ r.before if r.before not in (None, '') else '' }}</td><td class="after">{{ r.after }}</td></tr>
+      {% endfor %}
+    </table>
+
+    <div>
+      <strong class="small">Evidence</strong>
+      <ul class="ev">{% for e in p.evidence %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+
+    <div class="side">
+      <div>
+        <h3>Website</h3>
+        {% if p.site %}<dl>
+          <dt>Name</dt><dd><a href="{{ p.site.url }}" target="_blank">{{ p.site.name }}</a></dd>
+          <dt>Address</dt><dd>{{ p.site.street }}, {{ p.site.city }}, {{ p.site.state }} {{ p.site.zip }}</dd>
+          <dt>Care offerings</dt><dd>{{ p.site.care_offerings|join(', ') }}</dd>
+          <dt>Administrator</dt><dd>{{ p.site.administrator }}</dd>
+          <dt>Phone</dt><dd>{{ p.site.phone }}</dd>
+          <dt>Found via</dt><dd>{{ p.site.found_via }}</dd>
+        </dl>{% else %}<p class="muted small">Not listed on the website.</p>{% endif %}
+      </div>
+      <div>
+        <h3>CRM (at time of run)</h3>
+        {% if p.crm %}<dl>
+          <dt>Account</dt><dd>{{ p.crm.name }} <span class="muted">({{ p.crm.account_id }})</span></dd>
+          <dt>Parent</dt><dd>{{ p.crm.parent_name or '(none)' }}</dd>
+          <dt>Address</dt><dd>{{ p.crm.billing_street }}, {{ p.crm.billing_city }}, {{ p.crm.billing_state }} {{ p.crm.billing_zip }}</dd>
+          <dt>Care type</dt><dd>{{ p.crm.care_type }}</dd>
+          <dt>Status</dt><dd>{{ p.crm.status }}</dd>
+          <dt>Phone</dt><dd>{{ p.crm.phone }}</dd>
+          <dt>Revenue / AR</dt><dd>${{ '{:,.0f}'.format(p.crm.lifetime_revenue or 0) }} / ${{ '{:,.0f}'.format(p.crm.outstanding_ar or 0) }}</dd>
+          {% if p.crm.note %}<dt>Note</dt><dd>{{ p.crm.note }}</dd>{% endif %}
+        </dl>{% else %}<p class="muted small">No CRM account yet.</p>{% endif %}
+        {% if crm_browser %}<p class="small">
+          {% if p.crm %}<a href="{{ crm_browser }}/{{ p.crm.account_id }}" target="_blank">Open this account in the CRM browser ↗</a>{% endif %}
+          {% for rid in p.related %} · <a href="{{ crm_browser }}/{{ rid }}" target="_blank">related account {{ rid }} ↗</a>{% endfor %}
+        </p>{% endif %}
+      </div>
+    </div>
+
+    {% if it.error %}<div class="err">⚠ {{ it.error }}</div>{% endif %}
+    {% if it.status == 'applied' and it.result %}
+      <div class="small"><strong>Written and verified</strong> {{ it.decided_at }}
+        {% if it.result.created %} · created {% for ref, id in it.result.created.items() %}{% if crm_browser %}<a href="{{ crm_browser }}/{{ id }}" target="_blank"><code>{{ id }}</code> ↗</a>{% else %}<code>{{ id }}</code>{% endif %}{% endfor %}{% endif %}
+        {% if crm_browser and p.crm %} · <a href="{{ crm_browser }}/{{ p.crm.account_id }}" target="_blank">see it in the CRM browser ↗</a>{% endif %}
+        {% if it.reviewer_comment %} · comment: {{ it.reviewer_comment }}{% endif %}</div>
+    {% elif it.status == 'rejected' %}
+      <div class="small"><strong>Rejected</strong> {{ it.decided_at }}{% if it.reviewer_comment %}: {{ it.reviewer_comment }}{% endif %}</div>
+    {% endif %}
+  </div>
+  {% if it.status in ('pending', 'failed', 'stale') %}
+  <form class="decide" method="post">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <input type="hidden" name="conf" value="{{ conf }}">
+    <input type="hidden" name="pin" value="{{ pin }}">
+    <input type="text" name="comment" placeholder="Optional comment (saved with the decision)">
+    {% if it.status != 'stale' %}<button class="approve" formaction="{{ url_for('approve', pid=it.id) }}">Approve &amp; write to CRM</button>{% endif %}
+    <button class="reject" formaction="{{ url_for('reject', pid=it.id) }}">Reject</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

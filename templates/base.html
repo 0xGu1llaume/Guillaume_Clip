@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bellhaven CRM sync: review</title>
+<style>
+  :root { --ink:#1f2328; --muted:#656d76; --line:#d8dee4; --bg:#f6f8fa; --ok:#1a7f37; --bad:#cf222e; --warn:#9a6700; --accent:#0969da; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 28px; display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; }
+  header .run { color:var(--muted); font-size:13px; }
+  main { max-width:1200px; margin:0 auto; padding:20px 28px 80px; }
+  nav.tabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:16px; }
+  nav.tabs a { padding:6px 12px; border-radius:6px; text-decoration:none; color:var(--ink); border:1px solid transparent; }
+  nav.tabs a.on { background:#fff; border-color:var(--line); font-weight:600; }
+  nav.tabs .n { color:var(--muted); font-weight:normal; margin-left:4px; }
+  .filter { margin:-6px 0 14px; display:flex; gap:6px; align-items:center; }
+  .filter a { padding:3px 10px; border-radius:20px; border:1px solid var(--line); text-decoration:none; color:var(--ink); background:#fff; }
+  .filter a.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .filter a.on .muted { color:#d0d7de; }
+  .flash { padding:10px 14px; border-radius:6px; margin-bottom:12px; }
+  .flash.ok { background:#dafbe1; color:#116329; } .flash.error { background:#ffebe9; color:#a40e26; }
+  .warn { background:#fff8c5; border:1px solid #eac54f; padding:8px 12px; border-radius:6px; margin-bottom:8px; font-size:13px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; margin-bottom:16px; }
+  .card .head { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .card .head h2 { font-size:15px; margin:0; flex:1; min-width:300px; }
+  .card .body { padding:12px 16px; display:grid; gap:12px; }
+  .pill { font-size:11.5px; padding:2px 8px; border-radius:20px; border:1px solid var(--line); white-space:nowrap; }
+  .pill.kind { background:#ddf4ff; border-color:#b6e3ff; }
+  .pill.high { background:#dafbe1; border-color:#aceebb; } .pill.medium { background:#fff8c5; border-color:#eac54f; }
+  .pill.applied { background:#dafbe1; } .pill.rejected { background:#ffebe9; } .pill.stale,.pill.failed { background:#fff8c5; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid #eaeef2; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  td.before { color:var(--bad); text-decoration:line-through; text-decoration-color:#ff818266; }
+  td.after { color:var(--ok); font-weight:600; }
+  .rationale { background:#f6f8fa; border-left:3px solid var(--accent); padding:8px 12px; font-size:13px; }
+  ul.ev { margin:0; padding-left:18px; font-size:13px; color:#333; }
+  .side { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .side h3 { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin:0 0 4px; }
+  .side dl { margin:0; display:grid; grid-template-columns:120px 1fr; font-size:12.5px; }
+  .side dt { color:var(--muted); } .side dd { margin:0; }
+  form.decide { display:flex; gap:8px; align-items:center; padding:12px 16px; border-top:1px solid var(--line); background:#fafbfc; border-radius:0 0 8px 8px; }
+  form.decide input[type=text] { flex:1; padding:6px 10px; border:1px solid var(--line); border-radius:6px; }
+  button { padding:6px 14px; border-radius:6px; border:1px solid var(--line); cursor:pointer; font-weight:600; background:#fff; }
+  button.approve { background:var(--ok); color:#fff; border-color:var(--ok); }
+  button.reject { color:var(--bad); }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  .err { color:var(--bad); font-size:13px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bellhaven → CRM ownership sync: review queue</h1>
+  <div class="run">
+    {% if last_run %}Last run {{ last_run.finished_at }} · {{ last_run.summary.locations }} website locations · {{ last_run.summary.accounts }} CRM accounts{% else %}No run yet{% endif %}
+    <form method="post" action="{{ url_for('run_pipeline') }}" style="display:inline; margin-left:10px"><button>Run pipeline now</button></form>
+  </div>
+</header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}
+  {% if last_run %}{% for w in last_run.summary.warnings %}<div class="warn">⚠ {{ w }}</div>{% endfor %}{% endif %}
+  <nav class="tabs">
+    {% for key, label in tabs %}<a href="{{ url_for('index', tab=key) }}" class="{{ 'on' if tab == key }}">{{ label }}<span class="n">{{ counts.get(key, 0) if key != 'all' else counts.values()|sum }}</span></a>{% endfor %}
+    <a href="{{ url_for('summary') }}" class="{{ 'on' if tab == 'summary' }}">Summary</a>    <a href="{{ url_for('audit') }}" class="{{ 'on' if tab == 'audit' }}">Audit log</a>
+  </nav>
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
